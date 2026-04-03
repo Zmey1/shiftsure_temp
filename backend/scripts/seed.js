@@ -19,11 +19,11 @@ async function seed() {
 
   // ── Zones ──────────────────────────────────────────────────────────────────
   const zones = [
-    { id: 'zone_koramangala', name: 'Koramangala', city: 'Bangalore', lat: 12.9352, lng: 77.6245, base_orders_per_day: 320, historical_disruption_rate: 0.25, current_risk_score: 60, zone_density_factor: 1.2, flood_signal: true, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false },
-    { id: 'zone_indiranagar', name: 'Indiranagar', city: 'Bangalore', lat: 12.9784, lng: 77.6408, base_orders_per_day: 280, historical_disruption_rate: 0.18, current_risk_score: 30, zone_density_factor: 1.1, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false },
-    { id: 'zone_hsr', name: 'HSR Layout', city: 'Bangalore', lat: 12.9116, lng: 77.6389, base_orders_per_day: 210, historical_disruption_rate: 0.12, current_risk_score: 15, zone_density_factor: 1.0, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false },
-    { id: 'zone_whitefield', name: 'Whitefield', city: 'Bangalore', lat: 12.9698, lng: 77.7499, base_orders_per_day: 190, historical_disruption_rate: 0.10, current_risk_score: 10, zone_density_factor: 0.9, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false },
-    { id: 'zone_electronic_city', name: 'Electronic City', city: 'Bangalore', lat: 12.8399, lng: 77.6770, base_orders_per_day: 160, historical_disruption_rate: 0.09, current_risk_score: 8, zone_density_factor: 0.85, flood_signal: false, severe_flood_signal: false, unsafe_signal: true, zone_restriction: false },
+    { id: 'zone_koramangala', name: 'Koramangala', city: 'Bangalore', lat: 12.9352, lng: 77.6245, base_orders_per_day: 320, historical_disruption_rate: 0.25, current_risk_score: 60, zone_density_factor: 1.2, flood_signal: true, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false, trigger_probability: 0.35, avg_daily_income_loss: 450, city_factor: 1.0 },
+    { id: 'zone_indiranagar', name: 'Indiranagar', city: 'Bangalore', lat: 12.9784, lng: 77.6408, base_orders_per_day: 280, historical_disruption_rate: 0.18, current_risk_score: 30, zone_density_factor: 1.1, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false, trigger_probability: 0.25, avg_daily_income_loss: 400, city_factor: 1.0 },
+    { id: 'zone_hsr', name: 'HSR Layout', city: 'Bangalore', lat: 12.9116, lng: 77.6389, base_orders_per_day: 210, historical_disruption_rate: 0.12, current_risk_score: 15, zone_density_factor: 1.0, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false, trigger_probability: 0.40, avg_daily_income_loss: 500, city_factor: 1.1 },
+    { id: 'zone_whitefield', name: 'Whitefield', city: 'Bangalore', lat: 12.9698, lng: 77.7499, base_orders_per_day: 190, historical_disruption_rate: 0.10, current_risk_score: 10, zone_density_factor: 0.9, flood_signal: false, severe_flood_signal: false, unsafe_signal: false, zone_restriction: false, trigger_probability: 0.30, avg_daily_income_loss: 420, city_factor: 1.05 },
+    { id: 'zone_electronic_city', name: 'Electronic City', city: 'Bangalore', lat: 12.8399, lng: 77.6770, base_orders_per_day: 160, historical_disruption_rate: 0.09, current_risk_score: 8, zone_density_factor: 0.85, flood_signal: false, severe_flood_signal: false, unsafe_signal: true, zone_restriction: false, trigger_probability: 0.20, avg_daily_income_loss: 380, city_factor: 0.95 },
   ];
 
   for (const z of zones) {
@@ -49,14 +49,14 @@ async function seed() {
 
   // ── Seed Workers & Wallets in Firebase Auth + Firestore ──────────────────
   const workers = [
-    { email: 'raj.kumar@shiftsure.in', password: 'Rider@123', name: 'Raj Kumar', phone: '9876543210', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 12000 },
-    { email: 'priya.s@shiftsure.in', password: 'Rider@123', name: 'Priya Suresh', phone: '9876543211', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 9000 },
-    { email: 'arjun.v@shiftsure.in', password: 'Rider@123', name: 'Arjun Verma', phone: '9876543212', dark_store_id: 'ds_indiranagar', zone_id: 'zone_indiranagar', weekly_income_band: 15000 },
-    { email: 'meena.r@shiftsure.in', password: 'Rider@123', name: 'Meena Rao', phone: '9876543213', dark_store_id: 'ds_indiranagar', zone_id: 'zone_indiranagar', weekly_income_band: 6000 },
-    { email: 'demo.rider@shiftsure.in', password: 'Demo@1234', name: 'Demo Rider', phone: '9000000001', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 12000, isDemo: true },
-    { email: 'kiran.m@shiftsure.in', password: 'Rider@123', name: 'Kiran M', phone: '9876543214', dark_store_id: 'ds_hsr', zone_id: 'zone_hsr', weekly_income_band: 9000 },
-    { email: 'deepa.n@shiftsure.in', password: 'Rider@123', name: 'Deepa Nair', phone: '9876543215', dark_store_id: 'ds_whitefield', zone_id: 'zone_whitefield', weekly_income_band: 12000 },
-    { email: 'suresh.t@shiftsure.in', password: 'Rider@123', name: 'Suresh T', phone: '9876543216', dark_store_id: 'ds_electronic_city', zone_id: 'zone_electronic_city', weekly_income_band: 6000 },
+    { email: 'raj.kumar@shiftsure.in', password: 'Rider@123', name: 'Raj Kumar', phone: '9876543210', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 12000, active_days_this_week: 5, total_deliveries: 120 },
+    { email: 'priya.s@shiftsure.in', password: 'Rider@123', name: 'Priya Suresh', phone: '9876543211', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 9000, active_days_this_week: 2, total_deliveries: 34 },
+    { email: 'arjun.v@shiftsure.in', password: 'Rider@123', name: 'Arjun Verma', phone: '9876543212', dark_store_id: 'ds_indiranagar', zone_id: 'zone_indiranagar', weekly_income_band: 15000, active_days_this_week: 6, total_deliveries: 210 },
+    { email: 'meena.r@shiftsure.in', password: 'Rider@123', name: 'Meena Rao', phone: '9876543213', dark_store_id: 'ds_indiranagar', zone_id: 'zone_indiranagar', weekly_income_band: 6000, active_days_this_week: 1, total_deliveries: 3 }, // < 7 deliveries demo
+    { email: 'demo.rider@shiftsure.in', password: 'Demo@1234', name: 'Demo Rider', phone: '9000000001', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', weekly_income_band: 12000, active_days_this_week: 5, total_deliveries: 104, isDemo: true },
+    { email: 'kiran.m@shiftsure.in', password: 'Rider@123', name: 'Kiran M', phone: '9876543214', dark_store_id: 'ds_hsr', zone_id: 'zone_hsr', weekly_income_band: 9000, active_days_this_week: 2, total_deliveries: 5 }, // < 7 deliveries demo
+    { email: 'deepa.n@shiftsure.in', password: 'Rider@123', name: 'Deepa Nair', phone: '9876543215', dark_store_id: 'ds_whitefield', zone_id: 'zone_whitefield', weekly_income_band: 12000, active_days_this_week: 4, total_deliveries: 88 },
+    { email: 'suresh.t@shiftsure.in', password: 'Rider@123', name: 'Suresh T', phone: '9876543216', dark_store_id: 'ds_electronic_city', zone_id: 'zone_electronic_city', weekly_income_band: 6000, active_days_this_week: 2, total_deliveries: 12 },
   ];
 
   const workerUids = {};
@@ -80,6 +80,9 @@ async function seed() {
       dark_store_id: w.dark_store_id,
       zone_id: w.zone_id,
       weekly_income_band: w.weekly_income_band,
+      active_days_this_week: w.active_days_this_week,
+      total_deliveries: w.total_deliveries,
+      worker_tier: w.active_days_this_week >= 3 ? 'regular' : 'low_activity',
       role: 'rider',
       push_token: null,
       created_at: admin.firestore.FieldValue.serverTimestamp(),
@@ -122,7 +125,7 @@ async function seed() {
   const poolData = [
     { id: 'pool_koramangala', dark_store_id: 'ds_koramangala', zone_id: 'zone_koramangala', total_collected: 3400, total_claimed: 1200, surplus: 2200, reserve_used: 0 },
     { id: 'pool_indiranagar', dark_store_id: 'ds_indiranagar', zone_id: 'zone_indiranagar', total_collected: 2100, total_claimed: 800, surplus: 1300, reserve_used: 0 },
-    { id: 'pool_hsr', dark_store_id: 'ds_hsr', zone_id: 'zone_hsr', total_collected: 1800, total_claimed: 400, surplus: 1400, reserve_used: 0 },
+    { id: 'pool_hsr', dark_store_id: 'ds_hsr', zone_id: 'zone_hsr', total_collected: 500, total_claimed: 460, surplus: 40, reserve_used: 0 },
     { id: 'pool_whitefield', dark_store_id: 'ds_whitefield', zone_id: 'zone_whitefield', total_collected: 900, total_claimed: 100, surplus: 800, reserve_used: 0 },
     { id: 'pool_electronic_city', dark_store_id: 'ds_electronic_city', zone_id: 'zone_electronic_city', total_collected: 750, total_claimed: 0, surplus: 750, reserve_used: 0 },
   ];
@@ -144,7 +147,6 @@ async function seed() {
       worker_id: demoUid,
       zone_id: 'zone_koramangala',
       dark_store_id: 'ds_koramangala',
-      plan: 'standard',
       week_start: monday,
       week_end: sunday,
       shift_slots: [
@@ -156,9 +158,10 @@ async function seed() {
         { day: 'sat', start: '12:00', end: '22:00' },
         { day: 'sun', start: '12:00', end: '22:00' },
       ],
-      premium_paid: 89,
+      premium_paid: 32,
       status: 'active',
-      weekly_cap: 1000,
+      weekly_cap: 2400,
+      effective_weekly_cap: 2400,
       payouts_issued_this_week: 340,
       pool_id: 'pool_koramangala',
       created_at: admin.firestore.FieldValue.serverTimestamp(),

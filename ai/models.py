@@ -32,16 +32,16 @@ class RiskScoreResponse(BaseModel):
 # ── Calculate Premium ────────────────────────────────────────────────────────
 
 class PremiumRequest(BaseModel):
-    plan: str  # lite / standard / plus
-    zone_historical_rate: float
-    forecast_risk_score: float
+    zone_trigger_probability: float
+    avg_daily_income_loss: float
+    days_exposed: int = 7
+    city_factor: float
     pool_surplus_rebate: float = 0.0
 
 
 class PremiumResponse(BaseModel):
-    base_price: float
-    zone_addon: float
-    forecast_addon: float
+    base_risk_premium: float
+    city_factor: float
     rebate: float
     final_premium: float
 

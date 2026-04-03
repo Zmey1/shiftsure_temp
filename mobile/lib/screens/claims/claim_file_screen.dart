@@ -111,7 +111,7 @@ class _ClaimFileScreenState extends State<ClaimFileScreen> {
       const SizedBox(height: 24),
       Text('Important', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
       const SizedBox(height: 16),
-      Text('• Claims are verified automatically against live data (weather, store signals, etc).\n\n• Filing false claims will permanently flag your account and affect your trust score.\n\n• Payouts are credited instantly to your wallet if approved.', style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5, fontSize: 15), textAlign: TextAlign.left),
+      Text('• Claims can be filed up to 48 hours after your shift ends.\n\n• Filing false claims will permanently flag your account and affect your trust score.\n\n• Payouts are credited instantly to your wallet if approved.', style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5, fontSize: 15), textAlign: TextAlign.left),
       const SizedBox(height: 48),
       if (_error != null) ...[
         Container(

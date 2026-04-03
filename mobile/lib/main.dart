@@ -31,7 +31,7 @@ class ShiftSureApp extends ConsumerWidget {
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (ctx, snap) {
           if (snap.connectionState == ConnectionState.waiting) return const SplashScreen();
-          if (snap.hasData) return const MainTabs();
+          if (snap.hasData && snap.data != null) return const MainTabs();
           return const LoginScreen();
         },
       ),

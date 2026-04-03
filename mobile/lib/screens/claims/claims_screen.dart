@@ -12,6 +12,7 @@ class ClaimsScreen extends StatefulWidget {
 
 class _ClaimsScreenState extends State<ClaimsScreen> {
   List<dynamic> _claims = [];
+  Map<String, dynamic>? _worker;
   bool _loading = true;
 
   @override
@@ -19,8 +20,11 @@ class _ClaimsScreenState extends State<ClaimsScreen> {
 
   Future<void> _fetch() async {
     try {
-      final data = await ApiService.get('/claims');
-      if (mounted) setState(() { _claims = data['claims'] ?? []; _loading = false; });
+      final res = await Future.wait([
+        ApiService.get('/claims'),
+        ApiService.get('/workers/me'),
+      ]);
+      if (mounted) setState(() { _claims = res[0]['claims'] ?? []; _worker = res[1]; _loading = false; });
     } catch (_) { if (mounted) setState(() => _loading = false); }
   }
 
@@ -41,12 +45,14 @@ class _ClaimsScreenState extends State<ClaimsScreen> {
                       itemBuilder: (ctx, i) => _ClaimCard(claim: _claims[i]),
                     ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClaimFileScreen(onSuccess: _fetch))),
-        backgroundColor: AppTheme.primary,
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text('File Claim', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
-      ),
+      floatingActionButton: ((_worker?['total_deliveries'] ?? 0) >= 7)
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClaimFileScreen(onSuccess: _fetch))),
+              backgroundColor: AppTheme.primary,
+              icon: const Icon(Icons.add_rounded, color: Colors.white),
+              label: Text('File Claim', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
+            )
+          : null,
     );
   }
 }

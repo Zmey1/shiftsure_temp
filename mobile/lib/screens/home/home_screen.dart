@@ -73,7 +73,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                   sliver: SliverList(delegate: SliverChildListDelegate([
-                    _PolicyCard(policy: _policy),
+                    if ((_worker?['total_deliveries'] ?? 10) < 7) ...[
+                      _DeliveryProgressCard(deliveries: _worker?['total_deliveries'] ?? 0),
+                      const SizedBox(height: 16),
+                    ],
+                    _PolicyCard(policy: _policy, worker: _worker),
                     const SizedBox(height: 16),
                     _ZoneRiskCard(risk: _zoneRisk),
                     const SizedBox(height: 16),
@@ -96,7 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _PolicyCard extends StatelessWidget {
   final Map<String, dynamic>? policy;
-  const _PolicyCard({this.policy});
+  final Map<String, dynamic>? worker;
+  const _PolicyCard({this.policy, this.worker});
 
   @override
   Widget build(BuildContext context) {
@@ -109,16 +114,23 @@ class _PolicyCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text('Get covered to start filing claims', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13)),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => _switchToPolicy(context),
-            child: const Text('Get Covered'),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => _switchToPolicy(context),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12), 
+                child: Text('Get Covered', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+            ),
           ),
         ]),
       );
     }
 
-    final plan = (policy!['plan'] as String? ?? '').toUpperCase();
-    final cap = policy!['weekly_cap'] ?? 0;
+    final plan = 'COVERED';
+    final workerTier = (worker?['worker_tier'] as String? ?? 'REGULAR').toUpperCase().replaceAll('_', ' ');
+    final cap = policy!['effective_weekly_cap'] ?? policy!['weekly_cap'] ?? 0;
     final used = policy!['payouts_issued_this_week'] ?? 0;
     final remaining = (cap - used).clamp(0, cap);
     final weekEnd = policy!['week_end'];
@@ -130,6 +142,12 @@ class _PolicyCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: AppTheme.primary.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
           child: Text('ACTIVE', style: GoogleFonts.inter(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: AppTheme.secondary.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+          child: Text(workerTier, style: GoogleFonts.inter(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.w600)),
         ),
         const Spacer(),
         Container(
@@ -158,7 +176,7 @@ class _PolicyCard extends StatelessWidget {
   ]);
 
   void _switchToPolicy(BuildContext ctx) {
-    // Left unimplemented for demo
+    Navigator.push(ctx, MaterialPageRoute(builder: (_) => const PolicyScreen()));
   }
 }
 
@@ -269,6 +287,29 @@ class _ClaimItem extends StatelessWidget {
         Text(claim['payout_amount'] != null && status != 'pending_verification' ? '₹${claim['payout_amount']}' : '...', style: GoogleFonts.inter(color: AppTheme.success, fontWeight: FontWeight.w600)),
       ]),
     );
+  }
+}
+
+class _DeliveryProgressCard extends StatelessWidget {
+  final int deliveries;
+  const _DeliveryProgressCard({required this.deliveries});
+  @override
+  Widget build(BuildContext context) {
+    return _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.delivery_dining_rounded, color: AppTheme.warning),
+          const SizedBox(width: 8),
+          Text('Eligibility', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 12),
+        Text('Complete 7 deliveries to unlock coverage.', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13)),
+        const SizedBox(height: 12),
+        ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(
+          value: deliveries / 7.0, backgroundColor: AppTheme.surfaceVariant, color: AppTheme.warning, minHeight: 6,
+        )),
+        const SizedBox(height: 8),
+        Text('$deliveries / 7 Deliveries', style: GoogleFonts.inter(color: AppTheme.warning, fontSize: 12, fontWeight: FontWeight.w600)),
+    ]));
   }
 }
 

@@ -135,7 +135,8 @@ async function verificationPipeline(claimId, worker, policy, zone, darkStore) {
     const policySnap = await policyRef.get();
     const latestPolicy = policySnap.data();
     const payoutsUsed = latestPolicy.payouts_issued_this_week || 0;
-    const remaining = (latestPolicy.weekly_cap || 0) - payoutsUsed;
+    const effectiveCap = latestPolicy.effective_weekly_cap || latestPolicy.weekly_cap || 0;
+    const remaining = effectiveCap - payoutsUsed;
     const cappedPayout = Math.max(0, Math.min(payout_amount, remaining));
 
     if (cappedPayout === 0) {

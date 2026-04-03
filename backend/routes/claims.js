@@ -52,6 +52,11 @@ router.post('/file', auth, async (req, res) => {
     const worker = req.workerData;
     if (!worker) return res.status(404).json({ error: 'Worker profile not found' });
 
+    // ── Guard 0: 7-delivery eligibility ──────────────────────────────────────
+    if ((worker.total_deliveries || 0) < 7) {
+      return res.status(400).json({ error: 'Coverage not active — complete your deliveries first' });
+    }
+
     // ── Guard 1: active policy ───────────────────────────────────────────────
     const policySnap = await db.collection('policies')
       .where('worker_id', '==', req.uid)
@@ -64,23 +69,35 @@ router.post('/file', auth, async (req, res) => {
     const policyDoc = policySnap.docs[0];
     const policy = { id: policyDoc.id, ...policyDoc.data() };
 
-    // ── Guard 2: current time within declared shift ───────────────────────────
+    // ── Guard 2: 48-hour filing window ───────────────────────────────────────────
     const now = new Date();
-    const nowH = now.getHours();
-    const nowM = now.getMinutes();
-    const nowMinutes = nowH * 60 + nowM;
-    const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    const todayDay = days[now.getDay()];
+    const daysArr = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-    const todaySlot = (policy.shift_slots || []).find(s => s.day === todayDay);
-    if (!todaySlot) {
-      return res.status(403).json({ error: 'Outside your declared shift hours — no shift today' });
+    let validWindow = false;
+    for (const slot of (policy.shift_slots || [])) {
+      const slotDayIdx = daysArr.indexOf(slot.day.toLowerCase());
+      if (slotDayIdx === -1) continue;
+      
+      const [eh, em] = slot.end.split(':').map(Number);
+      
+      const currentDayIdx = now.getDay();
+      let diffDays = currentDayIdx - slotDayIdx;
+      if (diffDays < 0) diffDays += 7; 
+      
+      const shiftEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffDays, eh, em, 0, 0);
+      
+      if (shiftEnd > now) shiftEnd.setDate(shiftEnd.getDate() - 7);
+
+      const hoursSinceEnd = (now - shiftEnd) / (1000 * 60 * 60);
+      
+      if (hoursSinceEnd <= 48 && hoursSinceEnd >= -24) {
+        validWindow = true;
+        break;
+      }
     }
 
-    const [sh, sm] = todaySlot.start.split(':').map(Number);
-    const [eh, em] = todaySlot.end.split(':').map(Number);
-    if (nowMinutes < sh * 60 + sm || nowMinutes > eh * 60 + em) {
-      return res.status(403).json({ error: 'Outside your declared shift hours' });
+    if (!validWindow) {
+      return res.status(403).json({ error: 'Filing window expired — claims must be filed within 48 hours of your shift' });
     }
 
     // ── Guard 3: duplicate (same trigger_type within 30 min) ──────────────────

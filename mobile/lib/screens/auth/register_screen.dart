@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../main_tabs.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -72,6 +73,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'dark_store_id': _selectedDarkStoreId,
         'weekly_income_band': _selectedBand,
       });
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const MainTabs()),
+          (route) => false,
+        );
+      }
     } on FirebaseAuthException catch (e) {
       setState(() { _error = e.code == 'email-already-in-use' ? 'Phone already registered. Please login.' : e.message; });
     } catch (e) {
@@ -117,7 +125,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _step1() => Padding(
+  Widget _step1() => SingleChildScrollView(
     padding: const EdgeInsets.all(24),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Create Account', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
@@ -130,12 +138,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       const SizedBox(height: 16),
       TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password'), style: GoogleFonts.inter(color: Colors.white)),
       if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: GoogleFonts.inter(color: AppTheme.error))],
-      const Spacer(),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: _next, child: const Text('Next'))),
+      const SizedBox(height: 48),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: _next, child: const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Next', style: TextStyle(fontSize: 16))))),
     ]),
   );
 
-  Widget _step2() => Padding(
+  Widget _step2() => SingleChildScrollView(
     padding: const EdgeInsets.all(24),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Your Dark Store', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
@@ -163,12 +171,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       ))),
       if (_error != null) ...[const SizedBox(height: 8), Text(_error!, style: GoogleFonts.inter(color: AppTheme.error))],
-      const Spacer(),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: _next, child: const Text('Next'))),
+      const SizedBox(height: 48),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: _next, child: const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Next', style: TextStyle(fontSize: 16))))),
     ]),
   );
 
-  Widget _step3() => Padding(
+  Widget _step3() => SingleChildScrollView(
     padding: const EdgeInsets.all(24),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Weekly Income', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
@@ -196,12 +204,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       )),
       if (_error != null) ...[Text(_error!, style: GoogleFonts.inter(color: AppTheme.error))],
-      const Spacer(),
+      const SizedBox(height: 48),
       SizedBox(
         width: double.infinity,
         child: FilledButton(
           onPressed: _loading ? null : _submit,
-          child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Create Account'),
+          child: _loading ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Create Account', style: TextStyle(fontSize: 16))),
         ),
       ),
     ]),

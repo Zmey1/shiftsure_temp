@@ -27,11 +27,6 @@ function planWeeklyCap(plan) {
 
 router.get('/premium', auth, async (req, res) => {
   try {
-    const { plan } = req.query;
-    if (!['lite', 'standard', 'plus'].includes(plan)) {
-      return res.status(400).json({ error: 'plan must be lite/standard/plus' });
-    }
-
     const db = getDb();
     const worker = req.workerData;
     if (!worker) return res.status(404).json({ error: 'Worker profile not found' });
@@ -58,13 +53,14 @@ router.get('/premium', auth, async (req, res) => {
     }
 
     const premiumData = await calculatePremium({
-      plan,
-      zone_historical_rate: zone.historical_disruption_rate || 0.1,
-      forecast_risk_score,
+      zone_trigger_probability: zone.trigger_probability || 0.1,
+      avg_daily_income_loss: zone.avg_daily_income_loss || 400,
+      days_exposed: 7,
+      city_factor: zone.city_factor || 1.0,
       pool_surplus_rebate,
     });
 
-    return res.json({ plan, ...premiumData });
+    return res.json({ ...premiumData });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -74,14 +70,15 @@ router.get('/premium', auth, async (req, res) => {
 
 router.post('/purchase', auth, async (req, res) => {
   try {
-    const { plan, shift_slots, premium_paid } = req.body;
-    if (!['lite', 'standard', 'plus'].includes(plan)) {
-      return res.status(400).json({ error: 'Invalid plan' });
-    }
+    const { shift_slots, premium_paid } = req.body;
 
     const db = getDb();
     const worker = req.workerData;
     if (!worker) return res.status(404).json({ error: 'Worker profile not found' });
+
+    if ((worker.total_deliveries || 0) < 7) {
+      return res.status(400).json({ error: "Complete 7 deliveries to be eligible for coverage" });
+    }
 
     // Check for existing active policy
     const { week_start, week_end } = getWeekBounds();
@@ -123,18 +120,20 @@ router.post('/purchase', auth, async (req, res) => {
     }
 
     // Create policy
-    const weekly_cap = planWeeklyCap(plan);
+    const weekly_cap = (worker.weekly_income_band || 10000) * 0.2;
+    const effective_weekly_cap = worker.worker_tier === 'low_activity' ? weekly_cap * 0.6 : weekly_cap;
+
     const policyRef = await db.collection('policies').add({
       worker_id: req.uid,
       zone_id: worker.zone_id,
       dark_store_id: worker.dark_store_id,
-      plan,
       week_start,
       week_end,
       shift_slots: shift_slots || [],
       premium_paid: premium_paid || 0,
       status: 'active',
       weekly_cap,
+      effective_weekly_cap,
       payouts_issued_this_week: 0,
       pool_id: poolId,
       created_at: admin.firestore.FieldValue.serverTimestamp(),
@@ -154,10 +153,10 @@ router.post('/purchase', auth, async (req, res) => {
 
     return res.status(201).json({
       policy_id: policyRef.id,
-      plan,
       week_start,
       week_end,
       weekly_cap,
+      effective_weekly_cap,
       pool_id: poolId,
     });
   } catch (err) {

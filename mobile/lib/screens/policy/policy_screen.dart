@@ -12,6 +12,7 @@ class PolicyScreen extends StatefulWidget {
 
 class _PolicyScreenState extends State<PolicyScreen> {
   Map<String, dynamic>? _policy;
+  Map<String, dynamic>? _worker;
   bool _loading = true;
 
   @override
@@ -19,8 +20,11 @@ class _PolicyScreenState extends State<PolicyScreen> {
 
   Future<void> _fetch() async {
     try {
-      final data = await ApiService.get('/policies/current');
-      if (mounted) setState(() { _policy = data['policy']; _loading = false; });
+      final res = await Future.wait([
+        ApiService.get('/policies/current'),
+        ApiService.get('/workers/me'),
+      ]);
+      if (mounted) setState(() { _policy = res[0]['policy']; _worker = res[1]; _loading = false; });
     } catch (_) { if (mounted) setState(() => _loading = false); }
   }
 
@@ -31,7 +35,9 @@ class _PolicyScreenState extends State<PolicyScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Coverage')),
       body: _policy == null
-          ? _PurchaseFlow(onSuccess: _fetch)
+          ? ((_worker?['total_deliveries'] ?? 0) < 7)
+              ? _IneligibleView(deliveries: _worker?['total_deliveries'] ?? 0)
+              : _PurchaseFlow(onSuccess: _fetch)
           : _ActivePolicy(policy: _policy!),
     );
   }
@@ -45,8 +51,7 @@ class _ActivePolicy extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final plan = (policy['plan'] as String? ?? '').toUpperCase();
-    final cap = policy['weekly_cap'] ?? 0;
+    final cap = policy['effective_weekly_cap'] ?? policy['weekly_cap'] ?? 0;
     final used = policy['payouts_issued_this_week'] ?? 0;
     final remaining = (cap - used).clamp(0, cap);
 
@@ -58,7 +63,7 @@ class _ActivePolicy extends StatelessWidget {
           Row(children: [
             Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: AppTheme.primary.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)), child: Text('ACTIVE', style: GoogleFonts.inter(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w600))),
             const Spacer(),
-            Text(plan, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700)),
+            Text('COVERED', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 24),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -102,7 +107,6 @@ class _PurchaseFlow extends StatefulWidget {
 }
 
 class _PurchaseFlowState extends State<_PurchaseFlow> {
-  String _plan = 'standard';
   Map<String, dynamic>? _quote;
   bool _calculating = true;
   bool _purchasing = false;
@@ -123,7 +127,7 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
   Future<void> _getQuote() async {
     setState(() => _calculating = true);
     try {
-      final res = await ApiService.get('/policies/premium?plan=$_plan');
+      final res = await ApiService.get('/policies/premium');
       if (mounted) setState(() { _quote = res; _calculating = false; });
     } catch (_) { if (mounted) setState(() => _calculating = false); }
   }
@@ -133,7 +137,6 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
     try {
       final slots = _shifts.entries.map((e) => {'day': e.key, ...e.value}).toList();
       await ApiService.post('/policies/purchase', {
-        'plan': _plan,
         'shift_slots': slots,
         'premium_paid': _quote?['final_premium'] ?? 0,
       });
@@ -152,13 +155,9 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
       Padding(
         padding: const EdgeInsets.all(24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Select Plan', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
+          Text('Recommended Protection', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
           const SizedBox(height: 16),
-          _PlanCard(title: 'Lite', desc: 'Up to ₹500/wk', active: _plan == 'lite', onTap: () { setState(() => _plan = 'lite'); _getQuote(); }),
-          const SizedBox(height: 12),
-          _PlanCard(title: 'Standard', desc: 'Up to ₹1,000/wk', active: _plan == 'standard', onTap: () { setState(() => _plan = 'standard'); _getQuote(); }),
-          const SizedBox(height: 12),
-          _PlanCard(title: 'Plus', desc: 'Up to ₹2,000/wk', active: _plan == 'plus', onTap: () { setState(() => _plan = 'plus'); _getQuote(); }),
+          _PlanCard(title: 'Guaranteed Income', desc: 'Actuarially priced based on real-time disruption risk.', active: true, onTap: () {}),
         ]),
       ),
       const Spacer(),
@@ -167,14 +166,14 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
         decoration: const BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('Premium Info', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
+            Text('Premium Breakdown', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
             const Spacer(),
             if (_calculating) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
           const SizedBox(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Base Price', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('₹${_quote?['base_price'] ?? '...'}', style: GoogleFonts.inter(color: Colors.white))]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Base Risk Premium', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('₹${_quote?['base_risk_premium'] ?? '...'}', style: GoogleFonts.inter(color: Colors.white))]),
           const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Zone Add-on', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('+₹${_quote?['zone_addon'] ?? '...'}', style: GoogleFonts.inter(color: AppTheme.error))]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('City Factor', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('x${_quote?['city_factor'] ?? '...'}', style: GoogleFonts.inter(color: AppTheme.error))]),
           const SizedBox(height: 8),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Pool Rebate', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('-₹${_quote?['rebate'] ?? '...'}', style: GoogleFonts.inter(color: AppTheme.success))]),
           const Divider(color: AppTheme.surfaceVariant, height: 24),
@@ -187,12 +186,27 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
             width: double.infinity,
             child: FilledButton(
               onPressed: _calculating || _purchasing ? null : _purchase,
-              child: _purchasing ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Purchase Plan'),
+              child: _purchasing ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Buy Coverage — ₹${_quote?['final_premium'] ?? '...'}'),
             ),
           ),
         ]),
       ),
     ]);
+  }
+}
+
+class _IneligibleView extends StatelessWidget {
+  final int deliveries;
+  const _IneligibleView({required this.deliveries});
+  @override
+  Widget build(BuildContext context) {
+    return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.lock_outline_rounded, size: 64, color: AppTheme.textSecondary),
+      const SizedBox(height: 24),
+      Text('Coverage Locked', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+      const SizedBox(height: 12),
+      Text('You need 7 deliveries to be eligible for ShiftSure coverage. You currently have $deliveries deliveries.', textAlign: TextAlign.center, style: GoogleFonts.inter(color: AppTheme.textSecondary, height: 1.5)),
+    ])));
   }
 }
 

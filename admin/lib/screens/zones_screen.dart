@@ -80,6 +80,7 @@ class _ZonesScreenState extends State<ZonesScreen> {
 
   Widget _buildZoneCard(Map<String, dynamic> zone) {
     final risk = (zone['current_risk_score'] as num?) ?? 0;
+    final lossRatio = (zone['loss_ratio'] as num?) ?? 0.0;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(24),
@@ -92,7 +93,7 @@ class _ZonesScreenState extends State<ZonesScreen> {
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(zone['name'] ?? '', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
-            Text('${zone['city']} · ${zone['active_riders'] ?? 0} active riders', style: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13)),
+            Text('${zone['city']} · ${zone['active_riders'] ?? 0} active riders · ${lossRatio > 0 ? "LR: ${(lossRatio * 100).toStringAsFixed(1)}%" : "LR: 0%"}', style: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13)),
           ])),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

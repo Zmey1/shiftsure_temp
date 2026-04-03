@@ -109,7 +109,11 @@ router.get('/pools', adminAuth, async (req, res) => {
   try {
     const db = getDb();
     const snap = await db.collection('pools').orderBy('created_at', 'desc').limit(50).get();
-    const pools = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const pools = snap.docs.map(d => {
+      const data = d.data();
+      const bcr = data.total_collected ? (data.total_claimed || 0) / data.total_collected : 0;
+      return { id: d.id, ...data, bcr };
+    });
     return res.json({ pools });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -130,7 +134,21 @@ router.get('/zones', adminAuth, async (req, res) => {
         .where('zone_id', '==', z.id)
         .where('status', '==', 'active')
         .get();
-      return { ...z, active_riders: activeSnap.size };
+
+      const poolsSnap = await db.collection('pools')
+        .where('zone_id', '==', z.id)
+        .get();
+
+      let totalClaimed = 0;
+      let totalCollected = 0;
+      poolsSnap.forEach(p => {
+        const pd = p.data();
+        totalClaimed += (pd.total_claimed || 0);
+        totalCollected += (pd.total_collected || 0);
+      });
+      const loss_ratio = totalCollected ? totalClaimed / totalCollected : 0;
+
+      return { ...z, active_riders: activeSnap.size, loss_ratio };
     }));
 
     return res.json({ zones: enriched });
@@ -197,6 +215,45 @@ router.get('/dashboard', adminAuth, async (req, res) => {
       total_payouts_issued: Math.round(totalPayouts),
       total_collected: Math.round(totalCollected),
       city_reserve_level: Math.round(totalCollected - totalClaimed),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /api/admin/simulate-stress ────────────────────────────────────────
+
+router.post('/simulate-stress', adminAuth, async (req, res) => {
+  try {
+    const db = getDb();
+    const { days = 14 } = req.body;
+    
+    const poolsSnap = await db.collection('pools').get();
+    const activePoliciesSnap = await db.collection('policies').where('status', '==', 'active').get();
+    
+    // Simulate massive payout (500 per day per rider)
+    const simulatedPayoutPerRider = 500 * days;
+    const totalSimulatedPayout = simulatedPayoutPerRider * activePoliciesSnap.size;
+    
+    let currentCollected = 0;
+    let currentClaimed = 0;
+    poolsSnap.forEach(p => {
+      const pd = p.data();
+      currentCollected += (pd.total_collected || 0);
+      currentClaimed += (pd.total_claimed || 0);
+    });
+    
+    const projectedClaimed = currentClaimed + totalSimulatedPayout;
+    const projectedBCR = currentCollected ? projectedClaimed / currentCollected : 0;
+    
+    const projectedReserveDrop = (currentCollected - currentClaimed) - totalSimulatedPayout;
+    
+    return res.json({
+      simulated_days: days,
+      affected_riders: activePoliciesSnap.size,
+      total_simulated_payout: totalSimulatedPayout,
+      projected_bcr: projectedBCR,
+      projected_reserve_balance: projectedReserveDrop
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

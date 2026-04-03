@@ -23,7 +23,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final data = await ApiService.get('/admin/dashboard');
       if (mounted) setState(() { _stats = data; _loading = false; });
     } catch (_) {
+    } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _simulateStress() async {
+    setState(() => _loading = true);
+    try {
+      final res = await ApiService.post('/admin/simulate-stress', {'days': 14});
+      if (mounted) {
+        setState(() => _loading = false);
+        showDialog(context: context, builder: (_) => AlertDialog(
+          backgroundColor: const Color(0xFF1E293B),
+          title: Text('Monsoon Simulation (14 Days)', style: GoogleFonts.inter(color: Colors.white)),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Simulated Days: ${res['simulated_days']}', style: const TextStyle(color: Colors.white70)),
+            Text('Affected Active Riders: ${res['affected_riders']}', style: const TextStyle(color: Colors.white70)),
+            Text('Total Projected Payout: ₹${res['total_simulated_payout']}', style: const TextStyle(color: Colors.redAccent)),
+            Text('Projected Global BCR: ${(res['projected_bcr'] * 100).toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white)),
+            Text('Projected Reserve Drop: -₹${res['projected_reserve_balance']}', style: const TextStyle(color: Colors.orangeAccent)),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close', style: TextStyle(color: Colors.blue)))],
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sim failed: $e')));
+      }
     }
   }
 
@@ -43,7 +71,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text('Dashboard', style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white)),
                   Text('ShiftSure platform overview', style: GoogleFonts.inter(color: const Color(0xFF94A3B8))),
                 ]),
-                IconButton(icon: const Icon(Icons.refresh, color: Color(0xFF64748B)), onPressed: () { setState(() => _loading = true); _fetchStats(); }),
+                Row(children: [
+                  FilledButton.icon(
+                    onPressed: _loading ? null : _simulateStress,
+                    icon: const Icon(Icons.storm, color: Colors.white, size: 18),
+                    label: const Text('Monsoon Stress Test (14d)', style: TextStyle(color: Colors.white)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                  ),
+                  const SizedBox(width: 16),
+                  IconButton(icon: const Icon(Icons.refresh, color: Color(0xFF64748B)), onPressed: () { setState(() => _loading = true); _fetchStats(); }),
+                ]),
               ],
             ),
             const SizedBox(height: 32),
@@ -56,7 +93,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _StatCard(label: 'Active Pools', value: '${_stats?['active_pools'] ?? '--'}', icon: Icons.pool_rounded, color: const Color(0xFF6366F1)),
                   _StatCard(label: 'Riders Insured', value: '${_stats?['total_riders_insured'] ?? '--'}', icon: Icons.directions_bike_rounded, color: const Color(0xFF10B981)),
                   _StatCard(label: 'Total Payouts', value: '₹${_stats?['total_payouts_issued'] ?? '--'}', icon: Icons.payments_rounded, color: const Color(0xFFF59E0B)),
+                  _StatCard(label: 'Total Collected', value: '₹${_stats?['total_collected'] ?? '--'}', icon: Icons.savings_rounded, color: const Color(0xFF10B981)),
                   _StatCard(label: 'City Reserve', value: '₹${_stats?['city_reserve_level'] ?? '--'}', icon: Icons.account_balance_rounded, color: const Color(0xFF3B82F6)),
+                  _StatCard(
+                    label: 'Global BCR (Target <0.7)', 
+                    value: _stats != null && _stats!['total_collected'] > 0 ? '${((_stats!['total_payouts_issued'] / _stats!['total_collected']) * 100).toStringAsFixed(1)}%' : '--',
+                    icon: Icons.analytics_rounded, 
+                    color: const Color(0xFF8B5CF6)
+                  ),
                 ],
               ),
             const SizedBox(height: 40),

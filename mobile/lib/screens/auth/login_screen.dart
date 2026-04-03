@@ -25,7 +25,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final phone = _phoneCtrl.text.trim();
       final email = '$phone@shiftsure.in';
       await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _passCtrl.text.trim());
-      // Auth stream in main.dart will navigate to MainTabs
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const MainTabs()),
+          (route) => false,
+        );
+      }
     } on FirebaseAuthException catch (e) {
       setState(() { _error = e.code == 'wrong-password' || e.code == 'user-not-found' ? 'Invalid phone or password' : e.message; });
     } finally {
@@ -37,11 +43,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const SizedBox(height: 48), // Spacious gap
               // Logo
               Container(
                 width: 72, height: 72,

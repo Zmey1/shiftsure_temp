@@ -123,24 +123,19 @@ def risk_score(req: RiskScoreRequest):
 @app.post("/calculate-premium", response_model=PremiumResponse, tags=["Premium"])
 def calculate_premium(req: PremiumRequest):
     """
-    Dynamic premium calculation.
-    final = base + zone_addon + forecast_addon − pool_surplus_rebate
+    Dynamic actuarial premium calculation.
+    Formula: clamp(prob * loss_per_day * exposed * city_factor, 20, 50) - rebate
     """
-    base_prices = {"lite": 49.0, "standard": 89.0, "plus": 149.0}
-    if req.plan not in base_prices:
-        raise HTTPException(status_code=400, detail=f"Invalid plan '{req.plan}'. Choose lite/standard/plus.")
-
-    base = base_prices[req.plan]
-    zone_addon = round(base * req.zone_historical_rate * 0.2, 2)
-    forecast_addon = round(base * (req.forecast_risk_score / 100.0) * 0.1, 2)
-    final = round(max(0.0, base + zone_addon + forecast_addon - req.pool_surplus_rebate), 2)
+    base_risk_premium = req.zone_trigger_probability * req.avg_daily_income_loss * req.days_exposed
+    adjusted = base_risk_premium * req.city_factor
+    clamped = max(20.0, min(50.0, adjusted))
+    final = max(1.0, clamped - req.pool_surplus_rebate)
 
     return PremiumResponse(
-        base_price=base,
-        zone_addon=zone_addon,
-        forecast_addon=forecast_addon,
-        rebate=req.pool_surplus_rebate,
-        final_premium=final,
+        base_risk_premium=round(base_risk_premium, 2),
+        city_factor=float(req.city_factor),
+        rebate=round(req.pool_surplus_rebate, 2),
+        final_premium=round(final, 2),
     )
 
 
