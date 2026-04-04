@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
 const { getDb } = require('../config/firebase');
-const { getRiskScore, calculatePremium } = require('../services/aiService');
 const admin = require('firebase-admin');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -19,11 +18,15 @@ function getWeekBounds() {
   return { week_start: monday, week_end: sunday };
 }
 
-function planWeeklyCap(plan) {
-  return { lite: 500, standard: 1000, plus: 2000 }[plan] || 500;
-}
+const PLAN_BASE_PRICE = { lite: 49, standard: 89, plus: 149 };
+const PLAN_WEEKLY_CAP = { lite: 500, standard: 1000, plus: 2000 };
 
 // ── GET /api/policies/premium ──────────────────────────────────────────────
+// Query param: plan=lite|standard|plus  (default: standard)
+// Formula from phase2-design.md:
+//   zone_addon     = base_price * zone_historical_rate * 0.2
+//   forecast_addon = base_price * (forecast_risk_score / 100) * 0.1
+//   final          = base_price + zone_addon + forecast_addon - rebate
 
 router.get('/premium', auth, async (req, res) => {
   try {
@@ -31,57 +34,80 @@ router.get('/premium', auth, async (req, res) => {
     const worker = req.workerData;
     if (!worker) return res.status(404).json({ error: 'Worker profile not found' });
 
-    // Fetch zone
+    const plan = (req.query.plan || 'standard').toLowerCase();
+    if (!PLAN_BASE_PRICE[plan]) {
+      return res.status(400).json({ error: 'Invalid plan. Choose: lite, standard, plus' });
+    }
+
+    const base_price = PLAN_BASE_PRICE[plan];
+
+    // Fetch zone data
     const zoneDoc = await db.collection('zones').doc(worker.zone_id).get();
     const zone = zoneDoc.exists ? zoneDoc.data() : {};
+    const zone_historical_rate = zone.historical_disruption_rate || 0.15;
+    const forecast_risk_score = zone.current_risk_score || 0;
 
-    // Get current risk score for this zone
-    let forecast_risk_score = zone.current_risk_score || 0;
-
-    // Fetch pool surplus for this dark store (current week)
+    // Fetch pool surplus for current week
     const { week_start } = getWeekBounds();
     const poolSnap = await db.collection('pools')
       .where('dark_store_id', '==', worker.dark_store_id)
       .where('week_start', '>=', week_start)
       .limit(1).get();
 
-    let pool_surplus_rebate = 0;
+    let rebate = 0;
     if (!poolSnap.empty) {
       const pool = poolSnap.docs[0].data();
-      // Distribute surplus proportionally — simplified: use a fixed fraction
-      pool_surplus_rebate = Math.min(20, (pool.surplus || 0) * 0.02);
+      // 2% of surplus, capped at ₹20
+      rebate = Math.min(20, Math.round((pool.surplus || 0) * 0.02));
     }
 
-    const premiumData = await calculatePremium({
-      zone_trigger_probability: zone.trigger_probability || 0.1,
-      avg_daily_income_loss: zone.avg_daily_income_loss || 400,
-      days_exposed: 7,
-      city_factor: zone.city_factor || 1.0,
-      pool_surplus_rebate,
-    });
+    // Spec formula
+    const zone_addon = Math.round(base_price * zone_historical_rate * 0.2);
+    const forecast_addon = Math.round(base_price * (forecast_risk_score / 100) * 0.1);
+    const final_premium = Math.max(1, base_price + zone_addon + forecast_addon - rebate);
 
-    return res.json({ ...premiumData });
+    return res.json({
+      plan,
+      base_price,
+      zone_addon,
+      forecast_addon,
+      rebate,
+      final_premium,
+      weekly_cap: PLAN_WEEKLY_CAP[plan],
+      zone_name: zone.name || worker.zone_id,
+      zone_historical_rate,
+      forecast_risk_score,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
 // ── POST /api/policies/purchase ────────────────────────────────────────────
+// Body: { plan, shift_slots, premium_paid }
 
 router.post('/purchase', auth, async (req, res) => {
   try {
-    const { shift_slots, premium_paid } = req.body;
+    const { plan, shift_slots, premium_paid } = req.body;
+
+    if (!plan || !PLAN_BASE_PRICE[plan]) {
+      return res.status(400).json({ error: 'plan is required: lite, standard, plus' });
+    }
+    if (!Array.isArray(shift_slots) || shift_slots.length === 0) {
+      return res.status(400).json({ error: 'shift_slots array is required' });
+    }
 
     const db = getDb();
     const worker = req.workerData;
     if (!worker) return res.status(404).json({ error: 'Worker profile not found' });
 
     if ((worker.total_deliveries || 0) < 7) {
-      return res.status(400).json({ error: "Complete 7 deliveries to be eligible for coverage" });
+      return res.status(400).json({ error: 'Complete 7 deliveries to be eligible for coverage' });
     }
 
-    // Check for existing active policy
     const { week_start, week_end } = getWeekBounds();
+
+    // Block duplicate active policy
     const existing = await db.collection('policies')
       .where('worker_id', '==', req.uid)
       .where('status', '==', 'active')
@@ -91,12 +117,13 @@ router.post('/purchase', auth, async (req, res) => {
       return res.status(409).json({ error: 'Active policy already exists for this week' });
     }
 
-    // Upsert pool for this dark_store + week
+    // Upsert pool for dark_store + week
     const poolQuery = await db.collection('pools')
       .where('dark_store_id', '==', worker.dark_store_id)
       .where('week_start', '>=', week_start)
       .limit(1).get();
 
+    const effectivePremium = typeof premium_paid === 'number' ? premium_paid : 0;
     let poolId;
     if (poolQuery.empty) {
       const poolRef = await db.collection('pools').add({
@@ -104,9 +131,9 @@ router.post('/purchase', auth, async (req, res) => {
         zone_id: worker.zone_id,
         week_start,
         week_end,
-        total_collected: premium_paid || 0,
+        total_collected: effectivePremium,
         total_claimed: 0,
-        surplus: 0,
+        surplus: effectivePremium,
         reserve_used: 0,
         created_at: admin.firestore.FieldValue.serverTimestamp(),
       });
@@ -114,23 +141,27 @@ router.post('/purchase', auth, async (req, res) => {
     } else {
       const poolRef = poolQuery.docs[0].ref;
       await poolRef.update({
-        total_collected: admin.firestore.FieldValue.increment(premium_paid || 0),
+        total_collected: admin.firestore.FieldValue.increment(effectivePremium),
+        surplus: admin.firestore.FieldValue.increment(effectivePremium),
       });
       poolId = poolQuery.docs[0].id;
     }
 
-    // Create policy
-    const weekly_cap = (worker.weekly_income_band || 10000) * 0.2;
-    const effective_weekly_cap = worker.worker_tier === 'low_activity' ? weekly_cap * 0.6 : weekly_cap;
+    // Weekly cap — low_activity workers get 60%
+    const weekly_cap = PLAN_WEEKLY_CAP[plan];
+    const effective_weekly_cap = worker.worker_tier === 'low_activity'
+      ? Math.round(weekly_cap * 0.6)
+      : weekly_cap;
 
     const policyRef = await db.collection('policies').add({
       worker_id: req.uid,
+      plan,
       zone_id: worker.zone_id,
       dark_store_id: worker.dark_store_id,
       week_start,
       week_end,
-      shift_slots: shift_slots || [],
-      premium_paid: premium_paid || 0,
+      shift_slots,
+      premium_paid: effectivePremium,
       status: 'active',
       weekly_cap,
       effective_weekly_cap,
@@ -139,20 +170,32 @@ router.post('/purchase', auth, async (req, res) => {
       created_at: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    // Deduct premium from wallet
+    // Deduct from wallet
     const walletRef = db.collection('wallets').doc(req.uid);
-    await walletRef.update({
-      balance: admin.firestore.FieldValue.increment(-(premium_paid || 0)),
-    });
+    const walletDoc = await walletRef.get();
+    if (walletDoc.exists) {
+      await walletRef.update({
+        balance: admin.firestore.FieldValue.increment(-effectivePremium),
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } else {
+      await walletRef.set({
+        balance: -effectivePremium,
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+
     await walletRef.collection('transactions').add({
       type: 'premium',
-      amount: -(premium_paid || 0),
+      amount: -effectivePremium,
       description: `${plan.charAt(0).toUpperCase() + plan.slice(1)} plan purchase`,
+      policy_id: policyRef.id,
       created_at: admin.firestore.FieldValue.serverTimestamp(),
     });
 
     return res.status(201).json({
       policy_id: policyRef.id,
+      plan,
       week_start,
       week_end,
       weekly_cap,

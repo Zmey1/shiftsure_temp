@@ -260,4 +260,29 @@ router.post('/simulate-stress', adminAuth, async (req, res) => {
   }
 });
 
+// ── POST /api/admin/trigger — manual disruption injection ─────────────────
+// Body: { zone_id, trigger_type, severity? }
+// Runs the full payout pipeline from step 4 onward (skips API polling).
+
+router.post('/trigger', adminAuth, async (req, res) => {
+  try {
+    const { zone_id, trigger_type, severity } = req.body;
+    const validTriggers = ['heavy_rain', 'flood', 'dispatch_outage', 'zone_restriction', 'extreme_heat'];
+
+    if (!zone_id) return res.status(400).json({ error: 'zone_id is required' });
+    if (!validTriggers.includes(trigger_type)) {
+      return res.status(400).json({ error: `trigger_type must be one of: ${validTriggers.join(', ')}` });
+    }
+
+    const db = getDb();
+    const { verificationPipeline: _ignored, runManualTrigger } = require('../services/triggerEngine');
+    const result = await runManualTrigger({ zone_id, trigger_type, severity, triggeredBy: req.uid });
+
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
+
