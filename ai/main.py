@@ -128,8 +128,7 @@ def calculate_premium(req: PremiumRequest):
     """
     base_risk_premium = req.zone_trigger_probability * req.avg_daily_income_loss * req.days_exposed
     adjusted = base_risk_premium * req.city_factor
-    clamped = max(20.0, min(50.0, adjusted))
-    final = max(1.0, clamped - req.pool_surplus_rebate)
+    final = max(20.0, min(50.0, adjusted - req.pool_surplus_rebate))
 
     return PremiumResponse(
         base_risk_premium=round(base_risk_premium, 2),

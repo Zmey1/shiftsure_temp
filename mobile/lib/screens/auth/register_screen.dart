@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/api_service.dart';
@@ -42,6 +43,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (_nameCtrl.text.isEmpty || _phoneCtrl.text.isEmpty || _passCtrl.text.isEmpty) {
         setState(() => _error = 'Please fill all fields'); return;
       }
+      if (_phoneCtrl.text.length != 10) {
+        setState(() => _error = 'Please enter a valid 10-digit phone number'); return;
+      }
+      if (_passCtrl.text.length < 6) {
+        setState(() => _error = 'Password must be at least 6 characters'); return;
+      }
       setState(() { _error = null; _step = 1; });
       _pageCtrl.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
     } else if (_step == 1) {
@@ -73,13 +80,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'dark_store_id': _selectedDarkStoreId,
         'weekly_income_band': _selectedBand,
       });
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const MainTabs()),
-          (route) => false,
-        );
-      }
+      // No manual navigation needed; main.dart handles it via authStateChanges stream
     } on FirebaseAuthException catch (e) {
       setState(() { _error = e.code == 'email-already-in-use' ? 'Phone already registered. Please login.' : e.message; });
     } catch (e) {
@@ -134,7 +135,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       const SizedBox(height: 32),
       TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full name'), style: GoogleFonts.inter(color: Colors.white)),
       const SizedBox(height: 16),
-      TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), style: GoogleFonts.inter(color: Colors.white)),
+      TextField(
+        controller: _phoneCtrl,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(10),
+        ],
+        decoration: const InputDecoration(labelText: 'Phone number'),
+        style: GoogleFonts.inter(color: Colors.white),
+      ),
       const SizedBox(height: 16),
       TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password'), style: GoogleFonts.inter(color: Colors.white)),
       if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: GoogleFonts.inter(color: AppTheme.error))],

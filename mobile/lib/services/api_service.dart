@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://192.168.0.16:3000/api'; // Host LAN IP for physical device testing
+  static const String baseUrl = 'http://192.168.1.28:3000/api'; // Host LAN IP for physical device testing
 
   static Future<Map<String, String>> _headers() async {
     final user = FirebaseAuth.instance.currentUser;

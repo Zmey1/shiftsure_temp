@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,17 +24,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final phone = _phoneCtrl.text.trim();
+      if (phone.length != 10) {
+        setState(() {
+          _error = 'Please enter a valid 10-digit phone number';
+          _loading = false;
+        });
+        return;
+      }
       final email = '$phone@shiftsure.in';
       await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _passCtrl.text.trim());
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const MainTabs()),
-          (route) => false,
-        );
-      }
+      // main.dart handles it via authStateChanges stream
     } on FirebaseAuthException catch (e) {
       setState(() { _error = e.code == 'wrong-password' || e.code == 'user-not-found' ? 'Invalid phone or password' : e.message; });
+    } catch (e) {
+      setState(() { _error = 'Login failed: $e'; });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -48,8 +52,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(height: 48), // Spacious gap
-              // Logo
+              const SizedBox(height: 48),
               Container(
                 width: 72, height: 72,
                 decoration: BoxDecoration(
@@ -67,6 +70,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
                 style: GoogleFonts.inter(color: Colors.white),
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Phone number',
                   prefixIcon: Icon(Icons.phone_rounded, color: AppTheme.textSecondary),

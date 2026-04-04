@@ -194,6 +194,9 @@ async function verificationPipeline(claimId, worker, policy, zone, darkStore) {
 
   } catch (err) {
     console.error(`[Pipeline] Error verifying claim ${claimId}:`, err.message);
+    if (err.message.includes('requires an index')) {
+      console.error(`[Pipeline] ACTION REQUIRED: Create index for claims collection group. See link in logs if available or use Firebase Console.`);
+    }
     await claimRef.update({
       status: 'rejected',
       rejection_reason: 'Verification error — please contact support',

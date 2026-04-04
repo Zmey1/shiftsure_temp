@@ -19,7 +19,8 @@ router.get('/', auth, async (req, res) => {
     const claims = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     return res.json({ claims });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('[Claims] GET / error:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch claims history' });
   }
 });
 
@@ -34,7 +35,8 @@ router.get('/:id', auth, async (req, res) => {
     if (data.worker_id !== req.uid) return res.status(403).json({ error: 'Forbidden' });
     return res.json({ claim: { id: doc.id, ...data } });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('[Claims] GET /:id error:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch claim details' });
   }
 });
 
@@ -154,7 +156,13 @@ router.post('/file', auth, async (req, res) => {
       message: 'Claim filed. Verification in progress.',
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('[Claims] POST /file error:', err.message);
+    if (err.message.includes('requires an index')) {
+      return res.status(500).json({ 
+        error: 'System busy (Indexing). Please try again in 2-3 minutes.' 
+      });
+    }
+    return res.status(500).json({ error: 'Failed to file claim. Please try again later.' });
   }
 });
 

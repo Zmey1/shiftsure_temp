@@ -151,48 +151,86 @@ class _PurchaseFlowState extends State<_PurchaseFlow> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
+    final workerTier = (_quote?['worker_tier'] as String? ?? 'REGULAR').toUpperCase().replaceAll('_', ' ');
+    final effectiveCap = _quote?['effective_weekly_cap'] ?? 0;
+
+    return ListView(children: [
       Padding(
         padding: const EdgeInsets.all(24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Recommended Protection', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
+          Text('Your Protection', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
           const SizedBox(height: 16),
-          _PlanCard(title: 'Guaranteed Income', desc: 'Actuarially priced based on real-time disruption risk.', active: true, onTap: () {}),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppTheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: AppTheme.secondary.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+                  child: Text(workerTier, style: GoogleFonts.inter(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+                const Spacer(),
+                const Icon(Icons.shield_rounded, color: AppTheme.primary, size: 24),
+              ]),
+              const SizedBox(height: 16),
+              Text('ShiftSure Coverage', style: GoogleFonts.inter(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('Weekly payout cap: ₹$effectiveCap', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14)),
+              const SizedBox(height: 16),
+              Text('Actuarially priced based on real-time disruption risk in your zone.', style: GoogleFonts.inter(color: Colors.white70, fontSize: 13, height: 1.4)),
+            ]),
+          ),
         ]),
       ),
-      const Spacer(),
       Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        decoration: const BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('Premium Breakdown', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
+            Text('Premium Breakdown', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
             const Spacer(),
             if (_calculating) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
-          const SizedBox(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Base Risk Premium', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('₹${_quote?['base_risk_premium'] ?? '...'}', style: GoogleFonts.inter(color: Colors.white))]),
-          const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('City Factor', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('x${_quote?['city_factor'] ?? '...'}', style: GoogleFonts.inter(color: AppTheme.error))]),
-          const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Pool Rebate', style: GoogleFonts.inter(color: AppTheme.textSecondary)), Text('-₹${_quote?['rebate'] ?? '...'}', style: GoogleFonts.inter(color: AppTheme.success))]),
-          const Divider(color: AppTheme.surfaceVariant, height: 24),
+          const SizedBox(height: 20),
+          _row('Base Risk Premium', '₹${_quote?['base_risk_premium'] ?? '...'}'),
+          const SizedBox(height: 10),
+          _row('City Multiplier', 'x${_quote?['city_factor'] ?? '...'}', color: AppTheme.error),
+          const SizedBox(height: 10),
+          _row('Pool Rebate', '-₹${_quote?['rebate'] ?? '...'}', color: AppTheme.success),
+          const Divider(color: AppTheme.surfaceVariant, height: 32),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Total Payable', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.white)),
-            Text('₹${_quote?['final_premium'] ?? '...'}', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.primary)),
+            Text('Final Premium', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+            Text('₹${_quote?['final_premium'] ?? '...'}', style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.primary)),
           ]),
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
               onPressed: _calculating || _purchasing ? null : _purchase,
-              child: _purchasing ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Buy Coverage — ₹${_quote?['final_premium'] ?? '...'}'),
+              child: _purchasing 
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) 
+                : Text('Confirm & Pay', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ),
+          const SizedBox(height: 12),
         ]),
       ),
     ]);
   }
+
+  Widget _row(String label, String val, {Color? color}) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Text(label, style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14)),
+      Text(val, style: GoogleFonts.inter(color: color ?? Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+    ],
+  );
 }
 
 class _IneligibleView extends StatelessWidget {

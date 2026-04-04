@@ -273,7 +273,7 @@ curl -s -X PATCH "http://localhost:3000/api/admin/zones/zone_koramangala/signals
 4. **Wallet tab** → balance + transactions list
 5. **Policy tab** → call `/api/policies/premium?plan=standard` → see breakdown
 
-> Make sure `mobile/lib/services/api_service.dart` has correct `baseUrl` — replace `192.168.0.16` with your machine's LAN IP if testing on physical device.
+> Make sure `mobile/lib/services/api_service.dart` has correct `baseUrl` — replace `192.168.1.28` with your machine's LAN IP if testing on physical device.
 
 ---
 
