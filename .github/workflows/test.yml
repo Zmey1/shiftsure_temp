@@ -98,13 +98,13 @@ jobs:
           fi
       - name: Run E2E Flow
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/firebase-key.json
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          NEO4J_URI: ${{ secrets.NEO4J_URI }}
-          NEO4J_USER: ${{ secrets.NEO4J_USER }}
-          NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
-          OWM_API_KEY: "mock_or_real"
+            FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+            NEO4J_INSTANCE: ${{ secrets.NEO4J_INSTANCE }}
+            NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+            NEO4J_URI: ${{ secrets.NEO4J_URI }}
+            NEO4J_USER: ${{ secrets.NEO4J_USER }}
+            OWM_API_KEY: ${{ secrets.OWM_API_KEY }}
+            PORT: ${{ secrets.PORT }}
         run: |
           # Spin up AI Service
           cd ai
