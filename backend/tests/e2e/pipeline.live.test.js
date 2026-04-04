@@ -129,6 +129,11 @@ describe('True E2E Pipeline — Live Databases', () => {
   });
 
   afterAll(async () => {
+    if (!db || !auth) {
+      console.log('Firebase services (db/auth) not initialized. Skipping cleanup.');
+      return;
+    }
+
     // 1. Delete generated documents
     console.log(`Cleaning up ${testDocPaths.length} seeded test documents...`);
     for (const path of testDocPaths) {

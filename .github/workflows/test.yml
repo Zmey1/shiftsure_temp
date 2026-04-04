@@ -88,10 +88,10 @@ jobs:
           cd ../backend && npm install
       - name: Create Firebase credentials file
         run: |
-          cat <<'EOF' > serviceAccountKey.json
+          cat <<'EOF' > backend/serviceAccountKey.json
           ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
           EOF
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$GITHUB_WORKSPACE/serviceAccountKey.json" >> $GITHUB_ENV
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$GITHUB_WORKSPACE/backend/serviceAccountKey.json" >> $GITHUB_ENV
 
       - name: Run E2E Flow
         env:
