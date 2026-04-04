@@ -1,4 +1,4 @@
-# ShiftSure Phase 2 — Design Spec
+# ShiftSure Design Spec
 
 **Date:** 2026-03-23
 **Deadline:** 2026-04-04
