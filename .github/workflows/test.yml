@@ -88,7 +88,7 @@ jobs:
           cd ../backend && npm install
       - name: Create Firebase credentials file
         run: |
-          echo "${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}" | base64 --decode > serviceAccountKey.json
+          echo "${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}" | tr -d '\n ' | base64 --decode > serviceAccountKey.json
           echo "GOOGLE_APPLICATION_CREDENTIALS=$GITHUB_WORKSPACE/serviceAccountKey.json" >> $GITHUB_ENV
 
       - name: Run E2E Flow
