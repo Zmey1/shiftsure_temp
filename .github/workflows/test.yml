@@ -86,19 +86,13 @@ jobs:
         run: |
           cd ai && pip install -r requirements.txt
           cd ../backend && npm install
-      - name: Setup GCP Credentials
+      - name: Create Firebase credentials file
         run: |
-          # IMPORTANT: User must add GCP_SERVICE_ACCOUNT_KEY to Github Secrets
-          # The variable should contain the raw JSON contents of the firebase service account file
-          if [ -n "${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}" ]; then
-            echo "${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}" > firebase-key.json
-          else
-            echo "::warning title=Missing Secret::GCP_SERVICE_ACCOUNT_KEY secret is missing. E2E tests will likely fail if live databases require authentication."
-            echo "{}" > firebase-key.json
-          fi
+          echo "${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}" | base64 --decode > serviceAccountKey.json
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$GITHUB_WORKSPACE/serviceAccountKey.json" >> $GITHUB_ENV
+
       - name: Run E2E Flow
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/firebase-key.json
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           NEO4J_URI: ${{ secrets.NEO4J_URI }}
